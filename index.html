@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>今日打卡</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-start:#f5efe9;--bg-end:#ede3d9;
+  --card-bg:rgba(255,255,255,0.72);--card-border:rgba(255,255,255,0.4);
+  --primary:#7c3aed;--primary-light:#a78bfa;
+  --checked:#10b981;--checked-light:#6ee7b7;
+  --text:#1e293b;--text-secondary:#94a3b8;--text-muted:#cbd5e1;
+  --danger:#ef4444;--radius:16px;
+  --shadow:0 8px 32px rgba(0,0,0,0.06);
+}
+html{height:100%;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{
+  min-height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  background:linear-gradient(145deg,var(--bg-start),var(--bg-end));
+  display:flex;align-items:center;justify-content:center;
+  padding:20px;color:var(--text);line-height:1.5;
+}
+body::before,body::after{
+  content:'';position:fixed;border-radius:50%;z-index:0;pointer-events:none
+}
+body::before{
+  width:500px;height:500px;
+  background:radial-gradient(circle,rgba(124,58,237,0.07),transparent 70%);
+  top:-180px;left:-120px;
+}
+body::after{
+  width:400px;height:400px;
+  background:radial-gradient(circle,rgba(16,185,129,0.05),transparent 70%);
+  bottom:-120px;right:-80px;
+}
+.container{
+  position:relative;z-index:1;
+  width:100%;max-width:420px;
+  background:var(--card-bg);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border:1px solid var(--card-border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow),0 1px 2px rgba(0,0,0,0.02);
+  padding:32px 28px;
+}
+header{margin-bottom:28px;text-align:center}
+.date-display{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:4px}
+.date-icon{font-size:20px;line-height:1}
+.date-text{font-size:15px;font-weight:600;color:var(--text);letter-spacing:.3px}
+.weekday{font-size:13px;color:var(--text-secondary);font-weight:400}
+h1{
+  font-size:28px;font-weight:700;letter-spacing:2px;margin:8px 0 16px;
+  background:linear-gradient(135deg,var(--primary),#6d28d9);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.progress-section{display:flex;align-items:center;gap:12px}
+.progress-bar{flex:1;height:6px;background:rgba(0,0,0,0.06);border-radius:999px;overflow:hidden}
+.progress-fill{
+  height:100%;border-radius:999px;
+  background:linear-gradient(90deg,var(--primary),var(--primary-light));
+  transition:width .6s cubic-bezier(.34,1.56,.64,1);width:0%;
+}
+.progress-text{
+  font-size:13px;font-weight:600;color:var(--text-secondary);
+  white-space:nowrap;min-width:70px;text-align:right;transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+}
+.empty-state{display:none;flex-direction:column;align-items:center;padding:40px 0 20px;color:var(--text-secondary)}
+.empty-state.show{display:flex}
+.empty-icon{font-size:52px;margin-bottom:12px;line-height:1}
+.empty-state p{font-size:15px}
+.habit-list{list-style:none;display:flex;flex-direction:column;gap:4px;min-height:60px}
+.habit-item{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 12px;border-radius:12px;cursor:pointer;
+  transition:background .2s ease;position:relative;user-select:none;
+  animation:slideIn .4s ease both;
+}
+.habit-item:hover{background:rgba(0,0,0,0.03)}
+.habit-item:active{transform:scale(.98);transition:transform .1s ease}
+.habit-item.deleting{animation:collapseOut .3s ease forwards;pointer-events:none}
+@keyframes slideIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes collapseOut{to{opacity:0;transform:scale(.85);height:0;padding-top:0;padding-bottom:0;margin-top:-4px;margin-bottom:-4px;overflow:hidden}}
+.habit-check{width:28px;height:28px;flex-shrink:0;display:block;overflow:visible}
+.check-bg{transition:stroke .35s ease}
+.check-fill{transition:transform .4s cubic-bezier(.34,1.56,.64,1);transform-origin:center;transform:scale(0)}
+.check-path{
+  stroke-dasharray:18;stroke-dashoffset:18;
+  transition:stroke-dashoffset .35s ease .12s;
+}
+.habit-item.done .check-bg{stroke:var(--checked)}
+.habit-item.done .check-fill{transform:scale(1)}
+.habit-item.done .check-path{stroke-dashoffset:0}
+.habit-name{
+  flex:1;font-size:16px;font-weight:500;color:var(--text);
+  transition:color .35s ease;
+}
+.habit-item.done .habit-name{color:var(--text-muted)}
+.delete-btn{
+  width:28px;height:28px;border:none;background:transparent;border-radius:50%;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:14px;color:var(--text-muted);
+  opacity:0;transition:opacity .2s ease,background .2s ease,color .2s ease;
+  flex-shrink:0;line-height:1;
+}
+.habit-item:hover .delete-btn{opacity:1}
+@media(hover:none){.delete-btn{opacity:.3}}
+.delete-btn:hover{background:rgba(239,68,68,0.1);color:var(--danger)}
+.delete-btn.confirming{
+  opacity:1 !important;color:var(--danger) !important;
+  background:rgba(239,68,68,0.1) !important;font-size:11px;
+  width:auto;padding:0 8px;border-radius:6px;font-weight:600;
+}
+.divider{border:none;border-top:1px solid rgba(0,0,0,0.06);margin:16px 0 12px}
+.add-habit{display:flex;gap:8px}
+.add-habit input{
+  flex:1;border:1.5px solid rgba(0,0,0,0.08);border-radius:10px;
+  padding:10px 14px;font-size:14px;font-family:inherit;
+  background:rgba(255,255,255,0.5);color:var(--text);outline:none;
+  transition:border-color .25s ease,box-shadow .25s ease;
+}
+.add-habit input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(124,58,237,.15)}
+.add-habit input::placeholder{color:var(--text-muted)}
+.add-habit button{
+  padding:10px 18px;border:none;border-radius:10px;
+  background:linear-gradient(135deg,var(--primary),#6d28d9);
+  color:#fff;font-size:14px;font-weight:600;font-family:inherit;
+  cursor:pointer;transition:transform .2s ease,box-shadow .2s ease;
+  white-space:nowrap;
+}
+.add-habit button:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(124,58,237,.3)}
+.add-habit button:active{transform:scale(.97)}
+.celebration{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:100}
+.particle{
+  position:absolute;font-size:22px;opacity:0;
+  animation:particleFloat 1.8s ease-out forwards;
+}
+@keyframes particleFloat{
+  0%{opacity:1;transform:translateY(0) scale(0.5) rotate(0deg)}
+  50%{opacity:1}
+  100%{opacity:0;transform:translateY(-180px) scale(1.2) rotate(180deg)}
+}
+.all-done-banner{
+  display:none;text-align:center;padding:6px 0 0;font-size:14px;font-weight:600;
+  color:var(--checked);animation:bannerPop .5s cubic-bezier(.34,1.56,.64,1) both;
+}
+.all-done-banner.show{display:block}
+@keyframes bannerPop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@media(max-width:480px){body{padding:12px}.container{padding:24px 20px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="date-display">
+      <span class="date-icon" id="dateIcon">☀️</span>
+      <span class="date-text" id="dateText"></span>
+      <span class="weekday" id="weekday"></span>
+    </div>
+    <h1>今日打卡</h1>
+    <div class="progress-section">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <span class="progress-text" id="progressText">已完成 0/0</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">✨</div>
+      <p>添加你的第一个习惯吧</p>
+    </div>
+    <ul class="habit-list" id="habitList"></ul>
+    <div class="all-done-banner" id="allDoneBanner">🎉 今天全部完成！</div>
+    <hr class="divider" id="divider">
+    <div class="add-habit">
+      <input type="text" id="habitInput" placeholder="✚ 输入新习惯..." maxlength="30" autocomplete="off">
+      <button id="addBtn">添加</button>
+    </div>
+  </main>
+</div>
+
+<div class="celebration" id="celebration"></div>
+
+<script>
+const STORAGE_KEY='habit-tracker-v1';
+
+function loadState(){
+  try{
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(raw){const d=JSON.parse(raw);if(d.habits&&d.habits.length>0)return d;}
+  }catch(e){}
+  const defs=[
+    {id:"h_drink",name:"喝水",createdAt:"2026-01-01T00:00:00"},
+    {id:"h_exercise",name:"运动",createdAt:"2026-01-01T00:00:01"},
+    {id:"h_alc",name:"喝酒",createdAt:"2026-01-01T00:00:02"},
+    {id:"h_chat",name:"和叶思颖聊天",createdAt:"2026-01-01T00:00:03"},
+    {id:"h_study",name:"学习",createdAt:"2026-01-01T00:00:04"}
+  ];
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify({habits:defs,records:{}}));}catch(e){}
+  return{habits:defs,records:{}};
+}
+
+function saveState(){
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch(e){}
+}
+
+function getTodayKey(){
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+
+function getDateDisplay(){
+  const d=new Date();
+  const month=d.getMonth()+1,day=d.getDate();
+  const weekdays=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+  return{dateStr:month+'月'+day+'日',weekday:weekdays[d.getDay()]};
+}
+
+function getDateIcon(){
+  const h=new Date().getHours();
+  if(h<6)return'\u{1F319}';if(h<9)return'\u{1F305}';if(h<12)return'\u2600\uFE0F';if(h<14)return'\u{1F324}\uFE0F';if(h<18)return'\u{1F307}';return'\u{1F306}';
+}
+
+let state=loadState();
+let confirmTimer=null;
+
+function getTodayCompleted(){return state.records[getTodayKey()]||[]}
+
+function render(){
+  const todayKey=getTodayKey();
+  if(!state.records[todayKey])state.records[todayKey]=[];
+
+  const{dateStr,weekday}=getDateDisplay();
+  document.getElementById('dateIcon').textContent=getDateIcon();
+  document.getElementById('dateText').textContent=dateStr;
+  document.getElementById('weekday').textContent=weekday;
+
+  const total=state.habits.length;
+  const completed=getTodayCompleted().length;
+  const pct=total>0?completed/total*100:0;
+  const fill=document.getElementById('progressFill');
+  fill.style.width=Math.round(pct)+'%';
+
+  const pt=document.getElementById('progressText');
+  const newText='\u5DF2\u5B8C\u6210 '+completed+'/'+total;
+  if(pt.textContent!==newText){
+    pt.textContent=newText;
+    pt.style.transform='scale(1.25)';
+    setTimeout(()=>{pt.style.transform='';},200);
+  }
+
+  const empty=document.getElementById('emptyState');
+  empty.classList.toggle('show',total===0);
+
+  document.getElementById('divider').style.display=total===0?'none':'block';
+
+  const list=document.getElementById('habitList');
+  const completedSet=new Set(getTodayCompleted());
+
+  list.innerHTML='';
+  state.habits.forEach((habit,i)=>{
+    const done=completedSet.has(habit.id);
+    const li=document.createElement('li');
+    li.className='habit-item'+(done?' done':'');
+    li.dataset.id=habit.id;
+    li.style.animationDelay=(i*0.04)+'s';
+
+    const ns='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('class','habit-check');
+    svg.setAttribute('width','28');svg.setAttribute('height','28');
+    svg.setAttribute('viewBox','0 0 28 28');
+
+    const bg=document.createElementNS(ns,'circle');
+    bg.setAttribute('class','check-bg');
+    bg.setAttribute('cx','14');bg.setAttribute('cy','14');bg.setAttribute('r','12');
+    bg.setAttribute('fill','none');bg.setAttribute('stroke','#d1d5db');bg.setAttribute('stroke-width','2');
+    svg.appendChild(bg);
+
+    const fillCircle=document.createElementNS(ns,'circle');
+    fillCircle.setAttribute('class','check-fill');
+    fillCircle.setAttribute('cx','14');fillCircle.setAttribute('cy','14');fillCircle.setAttribute('r','12');
+    fillCircle.setAttribute('fill','var(--checked)');fillCircle.setAttribute('stroke','var(--checked)');fillCircle.setAttribute('stroke-width','2');
+    svg.appendChild(fillCircle);
+
+    const path=document.createElementNS(ns,'path');
+    path.setAttribute('class','check-path');
+    path.setAttribute('d','M9 14l3.5 3.5L19 11');
+    path.setAttribute('fill','none');path.setAttribute('stroke','#fff');path.setAttribute('stroke-width','2.5');
+    path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
+    svg.appendChild(path);
+
+    li.appendChild(svg);
+
+    const nameSpan=document.createElement('span');
+    nameSpan.className='habit-name';
+    nameSpan.textContent=habit.name;
+    li.appendChild(nameSpan);
+
+    const delBtn=document.createElement('button');
+    delBtn.className='delete-btn';
+    delBtn.textContent='\u2715';
+    li.appendChild(delBtn);
+
+    list.appendChild(li);
+  });
+
+  const banner=document.getElementById('allDoneBanner');
+  if(total>0&&completed===total){
+    banner.classList.add('show');
+    if(!window._celebratedToday){
+      celebrate();
+      window._celebratedToday=true;
+    }
+  }else{
+    banner.classList.remove('show');
+    window._celebratedToday=false;
+  }
+}
+
+function celebrate(){
+  const container=document.getElementById('celebration');
+  const emojis=['\u2728','\u{1F31F}','\u{1F4AB}','\u2B50','\u{1F389}','\u{1F38A}','\u{1F49C}','\u{1F308}'];
+  for(let i=0;i<24;i++){
+    const p=document.createElement('div');
+    p.className='particle';
+    p.textContent=emojis[i%emojis.length];
+    p.style.left=(10+Math.random()*80)+'%';
+    p.style.top=(30+Math.random()*40)+'%';
+    p.style.animationDelay=(Math.random()*0.4)+'s';
+    p.style.fontSize=(16+Math.random()*16)+'px';
+    container.appendChild(p);
+    setTimeout(()=>p.remove(),2200);
+  }
+}
+
+function toggleHabit(id){
+  const todayKey=getTodayKey();
+  const idx=state.records[todayKey].indexOf(id);
+  if(idx>=0)state.records[todayKey].splice(idx,1);
+  else state.records[todayKey].push(id);
+  saveState();
+  render();
+}
+
+function addHabit(name){
+  const n=name.trim();
+  if(!n)return;
+  const id='h_'+Date.now()+'_'+Math.random().toString(36).substring(2,6);
+  state.habits.push({id:id,name:n,createdAt:new Date().toISOString()});
+  saveState();
+  render();
+  setTimeout(()=>{
+    const list=document.getElementById('habitList');
+    if(list.lastElementChild)list.lastElementChild.scrollIntoView({behavior:'smooth',block:'nearest'});
+  },50);
+}
+
+function animateAndDelete(id){
+  const item=document.querySelector('.habit-item[data-id="'+id+'"]');
+  if(item)item.classList.add('deleting');
+  setTimeout(()=>{
+    state.habits=state.habits.filter(h=>h.id!==id);
+    for(const d in state.records){state.records[d]=state.records[d].filter(h=>h!==id);if(state.records[d].length===0)delete state.records[d];}
+    saveState();
+    render();
+  },300);
+}
+
+document.addEventListener('DOMContentLoaded',render);
+
+document.getElementById('addBtn').addEventListener('click',()=>{
+  const inp=document.getElementById('habitInput');
+  addHabit(inp.value);
+  inp.value='';
+  inp.focus();
+});
+
+document.getElementById('habitInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter')document.getElementById('addBtn').click();
+});
+
+document.getElementById('habitList').addEventListener('click',e=>{
+  const item=e.target.closest('.habit-item');
+  if(!item)return;
+  const id=item.dataset.id;
+
+  const delBtn=e.target.closest('.delete-btn');
+  if(delBtn){
+    if(delBtn.classList.contains('confirming')){
+      animateAndDelete(id);
+    }else{
+      document.querySelectorAll('.delete-btn.confirming').forEach(b=>{
+        b.classList.remove('confirming');b.textContent='\u2715';
+      });
+      delBtn.classList.add('confirming');
+      delBtn.textContent='\u786E\u8BA4';
+      if(confirmTimer)clearTimeout(confirmTimer);
+      confirmTimer=setTimeout(()=>{
+        document.querySelectorAll('.delete-btn.confirming').forEach(b=>{
+          b.classList.remove('confirming');b.textContent='\u2715';
+        });
+      },3000);
+    }
+    return;
+  }
+
+  toggleHabit(id);
+});
+
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.delete-btn')){
+    document.querySelectorAll('.delete-btn.confirming').forEach(b=>{
+      b.classList.remove('confirming');b.textContent='\u2715';
+    });
+    if(confirmTimer){clearTimeout(confirmTimer);confirmTimer=null;}
+  }
+});
+</script>
+</body>
+</html>
